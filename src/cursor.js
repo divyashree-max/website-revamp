@@ -1,6 +1,6 @@
-﻿/** Context labels are shared by every cursor target; unknown controls stay neutral. */
+/** Context labels are shared by every cursor target; unknown controls stay neutral. */
 export const CURSOR_STATES=Object.freeze({
- showreel:'PLAY SHOWREEL',demo:'LET’S BOOK',intro:'REPLAY INTRO',products:'VIEW PRODUCTS',
+ 'explore-dna':'EXPLORE DNA','explore-orbit':'EXPLORE ORBIT','explore-matrix':'EXPLORE MATRIX','explore-helix':'EXPLORE HELIX',rotate:'DRAG TO ROTATE',showreel:'PLAY SHOWREEL',demo:'LET’S BOOK',intro:'REPLAY INTRO',products:'VIEW PRODUCTS',
  projects:'SEE OUR PROJECTS',about:'MEET CRAFTECH360',contact:'CONNECT WITH US',scroll:'SCROLL TO EXPLORE',
  'story-infocomm':'PLAY INFOCOMM STORY','story-dell':'PLAY DELL FORUM STORY','story-elecrama':'PLAY ELECRAMA STORY','story-gafx':'PLAY GAFX STORY',
 });
@@ -14,7 +14,7 @@ export function createContextCursor(root){
  let targetX=0,targetY=0,x=0,y=0,size=16,frame=0,last=0,visible=false,current='',slot=0,disposed=false;
  function supported(){return capability.matches&&!reduced.matches&&root.dataset.state==='hero'&&!document.querySelector('dialog[open]')}
  function targetAt(element){
-  if(!element?.closest||!element.closest('#experience,#landing,#studio-sequence')||!supported())return null;
+  if(!element?.closest||!element.closest('#experience,#landing,#studio-sequence,#product-detail')||!supported())return null;
   if(element.closest('input,textarea,select,video,audio,[contenteditable]:not([contenteditable="false"]),[data-cursor-native],dialog,[role="dialog"]'))return null;
   // Resolve the closest interactive ancestor first: nested icons inherit that control,
   // while unmapped controls never inherit the background action.

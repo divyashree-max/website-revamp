@@ -13,7 +13,7 @@ export function mountServicesStage(studio,section,preference,signal,onChange){
   copy.append(heading,description,action);article.append(copy);host.append(article);return article;
  });
  let frame=0,disposed=false,state={transition:0,chapter:0,index:0,visible:false,mobile:false},lastIndex=-1;
- function measure(){frame=0;if(disposed||studio.hidden)return;
+ function measure(){frame=0;if(disposed||studio.hidden||document.body.classList.contains("product-detail-active"))return;
   const viewport=innerHeight,c=studio.getBoundingClientRect(),r=section.getBoundingClientRect(),mobile=innerWidth<=900,{transition,stage}=sampleStudioHandoff(r.top,viewport);
   const chapter=Math.max(0,Math.min(5,mobile?(-r.top)/(viewport*.95):(-r.top)/(viewport*SERVICE_MOTION.chapterViewport))),timeline=sampleServices(chapter,preference.matches),index=timeline.index,visible=c.top<viewport&&c.bottom>0;
   const arrival=transition===1?1:0;

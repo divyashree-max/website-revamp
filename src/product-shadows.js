@@ -12,13 +12,14 @@ export function createProductShadows(renderer,scene,key){
   name:'Near-black matte studio floor',color:0x282828,roughness:1,metalness:0,
   envMapIntensity:0,specularIntensity:0,transparent:true,depthWrite:false,opacity:0,
  });
- const footprint={value:new T.Vector2(1,1)};
+ const footprint={value:new T.Vector2(1,1)},aperture={value:new T.Vector4()},captureSize={value:new T.Vector2()},detailProgress={value:-1},pixelRatio={value:1};let detail=null;
  ground.onBeforeCompile=shader=>{
   shader.uniforms.productFootprint=footprint;
+  Object.assign(shader.uniforms,{detailAperture:aperture,detailCaptureSize:captureSize,detailProgress,detailPixelRatio:pixelRatio});
   shader.vertexShader='varying vec2 productFloorPosition;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\nproductFloorPosition=position.xy;');
-  shader.fragmentShader='varying vec2 productFloorPosition;\nuniform vec2 productFootprint;\n'+shader.fragmentShader;
+  shader.fragmentShader='varying vec2 productFloorPosition;\nuniform vec2 productFootprint;\nuniform vec4 detailAperture;\nuniform vec2 detailCaptureSize;\nuniform float detailProgress;\nuniform float detailPixelRatio;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',
    '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>');
   // The silhouette comes from the GLB depth map. Only the filter widens away from contact.
@@ -40,7 +41,14 @@ export function createProductShadows(renderer,scene,key){
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
    // Reuse the geometry depth map to occlude the softbox illumination. No oval,
    // radial alpha, painted light pool or footprint texture is present.
-   'outgoingLight *= mix(0.08,1.0,getShadowMask());\n#include <opaque_fragment>');
+   `outgoingLight *= mix(0.08,1.0,getShadowMask());
+   if(detailProgress>=0.0){
+    vec2 uv=vec2(gl_FragCoord.x,detailCaptureSize.y-gl_FragCoord.y)/detailPixelRatio;
+    vec2 q=abs(uv-detailAperture.xy)/max(detailAperture.zw,vec2(0.001));
+    float inside=(1.0-smoothstep(0.995,1.005,q.y))*(1.0-smoothstep(0.995,1.005,q.x+0.4*q.y*q.y));
+    diffuseColor.a*=max(inside,smoothstep(0.56,0.90,detailProgress));
+   }
+   #include <opaque_fragment>`);
  };
  ground.customProgramCacheKey=()=> 'product-studio-floor-v3';
  const floor=new T.Mesh(new T.PlaneGeometry(200,200),ground);
@@ -82,6 +90,7 @@ export function createProductShadows(renderer,scene,key){
   elapsed=1;dirty=true;
  }
  return {
+  setDetail(value){detail=value},
   update(asset,index,state,dt){
    const mobile=innerWidth<650||navigator.hardwareConcurrency<=4;
    if(asset!==current||mobile!==low)configure(asset,index);
@@ -91,6 +100,9 @@ export function createProductShadows(renderer,scene,key){
    if(floor.visible&&(dirty||(!state.simple&&elapsed>=1/(low?config.mobileHz:config.hz)))){dirty=true;elapsed=0}
   },
   render(camera){
+   detailProgress.value=detail?.progress??-1;
+   if(detail?.aperture){const a=detail.aperture;aperture.value.set(a.cx,a.cy,a.rx,a.ry)}
+   renderer.getDrawingBufferSize(captureSize.value);pixelRatio.value=renderer.getPixelRatio();
    const saved={enabled:renderer.shadowMap.enabled,type:renderer.shadowMap.type,autoUpdate:renderer.shadowMap.autoUpdate,needsUpdate:renderer.shadowMap.needsUpdate};
    renderer.shadowMap.enabled=floor.visible;renderer.shadowMap.type=T.PCFShadowMap;
    renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=dirty&&floor.visible;

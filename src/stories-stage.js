@@ -31,7 +31,7 @@ export function mountStoriesStage(studio,preference,signal,onChange){
  function go(index){if(preference.matches)cards[index].scrollIntoView({block:'center',behavior:'instant'});else scrollTo({top:section.getBoundingClientRect().top+scrollY+(STORY_ORBIT.enterEnd+index*STORY_ORBIT.chapterViewport+((state.layout?.focalU??storyFocalU())-STORY_ORBIT.focus)*STORY_ORBIT.chapterViewport/STORY_ORBIT.spacing)*innerHeight,behavior:'instant'})}
  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;summary.focus()}},{signal});pause.addEventListener('click',()=>media.toggle(),{signal});
  function measure(){
-  if(disposed||player.isOpen)return;if(studio.hidden){state={...state,entry:0,visible:false};media.update([],state.index,preference.matches);document.body.classList.remove('is-stories');onChange(state);return}
+  if(disposed||player.isOpen||document.body.classList.contains("product-detail-active"))return;if(studio.hidden){state={...state,entry:0,visible:false};media.update([],state.index,preference.matches);document.body.classList.remove('is-stories');onChange(state);return}
   measuring=true;const rect=section.getBoundingClientRect(),pinRect=pin.getBoundingClientRect(),width=innerWidth,height=innerHeight,simple=preference.matches||section.hasAttribute('data-surface-failed'),inView=rect.top<height*.8&&rect.bottom>height*.15,entry=clamp(1-rect.top/height),scroll=-rect.top/height,sample=sampleStoryOrbit(scroll);section.toggleAttribute('data-simple',simple);
   const aboutMetrics=about.read(width,height,simple);
   let index=0,visibleIndices=[],layout;
