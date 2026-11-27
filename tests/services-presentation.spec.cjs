@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const d=p=>p.evaluate(()=>servicesDiagnostics());
 async function ready(p){await p.goto('/?debug=1');await p.waitForFunction(()=>craftechDiagnostics?.().rigAnimation);if(!(await p.evaluate(()=>craftechDiagnostics().hero)))await p.locator('#skip').click();await p.locator('.explore').click();await p.waitForFunction(()=>servicesDiagnostics?.().robot?.ready)}
-async function at(p,chapter){const top=await p.locator('#services-section').evaluate(e=>e.getBoundingClientRect().top+scrollY);await p.evaluate(({top,chapter})=>scrollTo({top:top+chapter*innerHeight*.95,behavior:'instant'}),{top,chapter});await p.waitForTimeout(80);return d(p)}
+async function at(p,chapter){const top=await p.locator('#services-section').evaluate(e=>e.getBoundingClientRect().top+scrollY);await p.evaluate(({top,chapter})=>scrollTo({top:top+chapter*innerHeight*.95,behavior:'instant'}),{top,chapter});await p.waitForFunction(()=>{const s=window.servicesDiagnostics?.();return !s||s.renderedScroll===undefined||(s.settled&&Math.abs(s.renderedScroll-scrollY)<.5)});await p.waitForTimeout(80);return d(p)}
 function rect(s,w,h){return {left:(s.left+1)*w/2,right:(s.right+1)*w/2,top:(1-s.top)*h/2,bottom:(1-s.bottom)*h/2}}
 function overlap(a,b){return Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)}
 test('six distinct joint poses and authored text layouts stay in safe zones',async({page})=>{

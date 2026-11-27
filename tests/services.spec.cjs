@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const titles=['Kinetic Installations','Interactive Experiences','Immersive Technology','Robotics & Automation','AI-Powered Experiences','Creative Technology & Development'];
 async function ready(p,reduced=false){if(reduced)await p.emulateMedia({reducedMotion:'reduce'});await p.goto('/?debug=1');await p.waitForFunction(()=>craftechDiagnostics?.().rigAnimation);if(!(await p.evaluate(()=>craftechDiagnostics().hero)))await p.locator('#skip').click();await p.locator('.explore').click();await p.waitForFunction(()=>servicesDiagnostics?.().robot?.ready)}
-async function scroll(p,chapter=0){const y=await p.locator('#services-section').evaluate(e=>e.getBoundingClientRect().top+scrollY);await p.evaluate(({y,chapter})=>scrollTo({top:y+chapter*innerHeight*.95,behavior:'instant'}),{y,chapter});await p.waitForTimeout(130)}
+async function scroll(p,chapter=0){const y=await p.locator('#services-section').evaluate(e=>e.getBoundingClientRect().top+scrollY);await p.evaluate(({y,chapter})=>scrollTo({top:y+chapter*innerHeight*.95,behavior:'instant'}),{y,chapter});await p.waitForFunction(()=>{const s=window.servicesDiagnostics?.();return !s||s.renderedScroll===undefined||(s.settled&&Math.abs(s.renderedScroll-scrollY)<.5)});await p.waitForTimeout(130)}
 const diag=p=>p.evaluate(()=>servicesDiagnostics());
 test('six synchronized chapters use the source robot with rigid joints and a frontal square display',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});await ready(page);
@@ -11,7 +11,7 @@ test('six synchronized chapters use the source robot with rigid joints and a fro
 });
 test('one C travels into the actual display and reverses without resetting the shared fluid',async({page})=>{
  await ready(page);await page.waitForFunction(()=>crystalDiagnostics().finished);const start=await page.locator('#services-section').evaluate(e=>e.getBoundingClientRect().top+scrollY-innerHeight),entry=(await page.evaluate(()=>crystalDiagnostics())).replays;
- async function travel(t){await page.evaluate(({start,t})=>scrollTo({top:start+t*innerHeight,behavior:'instant'}),{start,t});await page.mouse.move(620+t*100,330+t*60,{steps:3});await page.waitForTimeout(70);return diag(page)}
+ async function travel(t){await page.evaluate(({start,t})=>scrollTo({top:start+t*innerHeight,behavior:'instant'}),{start,t});await page.waitForFunction(()=>{const s=window.servicesDiagnostics?.();return !s||s.renderedScroll===undefined||(s.settled&&Math.abs(s.renderedScroll-scrollY)<.5)});await page.mouse.move(620+t*100,330+t*60,{steps:3});await page.waitForTimeout(70);return diag(page)}
  const a=await travel(.65);expect(a.cScale).toBeLessThan(1);expect(a.cVisible).toBeTruthy();const flow=a.fluid.steps;await travel(.85);await travel(1);const b=await travel(.65);for(let k=0;k<3;k++)expect(b.cPosition[k]).toBeCloseTo(a.cPosition[k],3);expect(b.fluid.steps).toBeGreaterThan(flow);expect(b.fluid.energy).toBeGreaterThan(0);expect((await page.evaluate(()=>crystalDiagnostics())).replays).toBe(entry);
  await travel(0);await page.waitForTimeout(100);expect((await page.evaluate(()=>crystalDiagnostics())).replays).toBe(entry+1);expect(await page.locator('#crystal-canvas').count()).toBe(1);expect(await page.locator('#crystal-fluid-canvas').count()).toBe(1);
 });
@@ -31,7 +31,7 @@ test('image and video can replace procedural content without changing scroll sta
 test('glass becomes amber on approach, holds inside the LED and reverses with the scroll clock',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});await ready(page);await page.waitForFunction(()=>crystalDiagnostics().finished);
  const start=await page.locator('#services-section').evaluate(e=>e.getBoundingClientRect().top+scrollY-innerHeight);
- async function at(t){await page.evaluate(({start,t})=>scrollTo({top:start+t*innerHeight,behavior:'instant'}),{start,t});await page.waitForTimeout(80);return diag(page)}
+ async function at(t){await page.evaluate(({start,t})=>scrollTo({top:start+t*innerHeight,behavior:'instant'}),{start,t});await page.waitForFunction(()=>{const s=window.servicesDiagnostics?.();return !s||s.renderedScroll===undefined||(s.settled&&Math.abs(s.renderedScroll-scrollY)<.5)});await page.waitForTimeout(80);return diag(page)}
  const original=await at(.25),middle=await at(.6),amber=await at(.82),hold=await at(.92);
  expect(original.cAmber).toBe(0);expect(middle.cAmber).toBeGreaterThan(0);expect(middle.cAmber).toBeLessThan(1);expect(amber.cAmber).toBe(1);expect(hold.cAmber).toBe(1);expect(hold.cAmberHold).toBeTruthy();expect(hold.cVisible).toBeTruthy();expect(hold.glassTransmission).toBe(1);expect(hold.cScale).toBeCloseTo(amber.cScale,6);for(let i=0;i<3;i++)expect(hold.cPosition[i]).toBeCloseTo(amber.cPosition[i],5);
  await page.screenshot({path:'evidence/amber-c-display.png'});await at(1);const reverse=await at(.6);expect(reverse.cAmber).toBeCloseTo(middle.cAmber,8);expect(reverse.cScale).toBeCloseTo(middle.cScale,5);expect((await at(.25)).cAmber).toBe(0);expect((await at(0)).cAmber).toBe(0);expect(errors).toEqual([]);

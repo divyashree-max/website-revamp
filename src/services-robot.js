@@ -10,6 +10,7 @@ export async function createServicesRobot(scene,signal,texture,renderer){
  const source=model.animationClips.find(c=>c.name==='ArmatureAction.004');
  for(const track of source.tracks.filter(t=>t.name.endsWith('.quaternion'))){const binding=new T.PropertyBinding(model.source,track.name);binding.setValue(track.createInterpolant().evaluate(0),0);binding.unbind()}
  const bones=['Bone002','Bone003','Bone004','Bone005','Bone006'].map(n=>model.source.getObjectByName(n)),rest=bones.map(b=>b.quaternion.clone()),wrist=[-Math.PI,Math.PI*.5,Math.PI];
+ let wristRoot=model.root;for(let o=model.face;o;o=o.parent)if(o===bones[2]){wristRoot=bones[2];break}
  const placement=new T.Group();placement.visible=false;placement.rotation.y=Math.PI/2;placement.add(model.root);model.setDisplay(texture);model.screenIllumination.value=0;scene.add(placement);placement.updateMatrixWorld(true);model.root.traverse(o=>{if(o.isMesh)o.layers.set(1)});
  const light=new T.PointLight(0xffdca8,.8,4,2),fill=new T.HemisphereLight(0xe1e9f0,0x101013,1.8),key=new T.DirectionalLight(0xfff3e2,2.4),rim=new T.DirectionalLight(0xd4dce5,2.2);
  key.position.set(-4,5,7);rim.position.set(4,3,-1);const lights=[light,fill,key,rim];for(const l of lights){l.visible=false;l.layers.set(1);scene.add(l)}
@@ -25,9 +26,11 @@ export async function createServicesRobot(scene,signal,texture,renderer){
   targetEuler.set((a.pitch+(b.pitch-a.pitch)*u)*strength+arc*.035,(a.yaw+(b.yaw-a.yaw)*u)*strength+arc*.12,(a.roll+(b.roll-a.roll)*u)*strength+arc*.045);
   targetQ.setFromEuler(targetEuler);targetNormal.set(0,0,1).applyQuaternion(targetQ);targetUp.set(0,1,0).applyQuaternion(targetQ);
  }
- function wristPose(){for(let i=0;i<3;i++)bones[i+2].quaternion.copy(rest[i+2]).multiply(q.setFromAxisAngle(axis,wrist[i]));model.updateScreen()}
+ // Shoulder/elbow are fixed while the wrist is solved, so only the wrist subtree needs
+ // re-evaluating per candidate. Identical transforms, a fraction of the matrix work.
+ function wristPose(){for(let i=0;i<3;i++)bones[i+2].quaternion.copy(rest[i+2]).multiply(q.setFromAxisAngle(axis,wrist[i]));model.updateScreen(wristRoot)}
  const error=()=>2-model.screen.normal.dot(targetNormal)-model.screen.up.dot(targetUp);
- function solve(steps=16,angle=.025){for(let k=0;k<steps;k++){let changed=false;for(let i=0;i<3;i++){const original=wrist[i];wristPose();let best=error(),chosen=original;for(const sign of [-1,1]){wrist[i]=original+sign*angle;wristPose();const e=error();if(e<best){best=e;chosen=wrist[i];changed=true}}wrist[i]=chosen;}if(!changed)angle*=.5;}wristPose()}
+ function solve(steps=16,angle=.025){model.root.updateMatrixWorld(true);for(let k=0;k<steps;k++){let changed=false;for(let i=0;i<3;i++){const original=wrist[i];wristPose();let best=error(),chosen=original;for(const sign of [-1,1]){wrist[i]=original+sign*angle;wristPose();const e=error();if(e<best){best=e;chosen=wrist[i];changed=true}}wrist[i]=chosen;}if(!changed)angle*=.5;}wristPose()}
  // Deterministic wrist seeds for the full motion corridor. Runtime never depends
  // on which chapter was visited before the current scroll position.
  const resolution=24,tables=[],bounds=[];
