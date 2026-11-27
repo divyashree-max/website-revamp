@@ -68,7 +68,9 @@ export function layoutStoryOrbit(width,height,sample,pinTop=0,view={}) {
   return {index,u,x,y,z,yaw,pitch,roll,alignment,width:cardWidth,height:cardHeight,depth:z,facing,bounds,outline,frontVisible,opacity:1,projectedCenter:[cx,cy]};
  });
  const visible=cards.filter(c=>c.frontVisible);
- const active=visible.length?visible.reduce((a,b)=>Math.abs(b.u-STORY_ORBIT.focus)<Math.abs(a.u-STORY_ORBIT.focus)?b:a).index:sample.exit>.5?3:0;
+ // Measured against the card's real straightening point, so the active story changes
+ // halfway between two centred presentations rather than .07 path units late.
+ const active=visible.length?visible.reduce((a,b)=>Math.abs(b.u-focalU)<Math.abs(a.u-focalU)?b:a).index:sample.exit>.5?3:0;
  return {cards,active,perspective:P,mobile,centerY:height*.5,headlineDepth:-P,width,height,focalU,cssWidth:view.cssWidth??width,cssHeight:view.cssHeight??height};
 }
 

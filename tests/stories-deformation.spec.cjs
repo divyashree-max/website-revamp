@@ -9,7 +9,9 @@ test('approved trajectory, spacing, lens and timing configuration remain unchang
 
 test('forward and reverse stops flatten actual geometry with unchanged poses and stable video UVs',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await ready(page);const saved=new Map();
- for(const [a,b]of [[.65,1.52],[1.52,2.72],[2.72,3.77],[3.77,2.72],[2.72,1.52]]){
+ // Stops are each card's centred resting position, where settling leaves the scroll untouched.
+ const {storyFocalU}=await import('../src/stories-orbit.js'),c=[0,1,2,3].map(i=>1.52+(storyFocalU()-.5)*3+i*.75);
+ for(const [a,b]of [[.65,c[0]],[c[0],c[2]],[c[2],c[3]],[c[3],c[2]],[c[2],c[0]]]){
   const moving=await travel(page,a,b);expect(Math.max(...moving.surface.cards.map(c=>c.bend))).toBeGreaterThan(.04);await page.waitForFunction(b=>Math.abs(storiesDiagnostics().scroll-b)<.01,b);
   const stopped=await page.evaluate(()=>storiesDiagnostics()),pose=poses(stopped),mesh=stopped.surface.cards.map(c=>[c.position,c.quaternion]);
   const samples=[];for(let i=0;i<6;i++){await page.waitForTimeout(100);samples.push(await page.evaluate(()=>storiesDiagnostics().surface.cards.map(c=>c.bend)))}

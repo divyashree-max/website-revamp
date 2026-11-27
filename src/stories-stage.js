@@ -28,7 +28,10 @@ export function mountStoriesStage(studio,preference,signal,onChange){
  surface=createStoriesSurface(world,cards,STORIES,signal,schedule);section.toggleAttribute('data-surface-failed',!surface);
  const player=createStoryPlayer({signal,onOpen(){menu.open=false;media.suspend(true)},onClose(){media.suspend(false);schedule()}});
  function updateControls(){pause.textContent=media.paused?'Play films':'Pause films';pause.setAttribute('aria-pressed',String(media.paused));cards.forEach((card,i)=>{const play=card.querySelector('.story-inline-play');play.textContent=media.isPlaying(i)?'Pause film':'Play film';play.setAttribute('aria-label',`${media.isPlaying(i)?'Pause':'Play'} ${STORIES[i].title} film`)});status.textContent=media.failed?'Film unavailable. Project poster is displayed.':media.paused?'Project films paused.':'';}
- function go(index){if(preference.matches)cards[index].scrollIntoView({block:'center',behavior:'instant'});else scrollTo({top:section.getBoundingClientRect().top+scrollY+(STORY_ORBIT.enterEnd+index*STORY_ORBIT.chapterViewport+((state.layout?.focalU??storyFocalU())-STORY_ORBIT.focus)*STORY_ORBIT.chapterViewport/STORY_ORBIT.spacing)*innerHeight,behavior:'instant'})}
+ // Section-relative scroll (viewports) at which card i sits exactly on its straightening
+ // point: the inverse of sampleStoryOrbit's distance for u=focalU, not an equal division.
+ function centred(index){return STORY_ORBIT.enterEnd+index*STORY_ORBIT.chapterViewport+((state.layout?.focalU??storyFocalU())-STORY_ORBIT.focus)*STORY_ORBIT.chapterViewport/STORY_ORBIT.spacing}
+ function go(index){cancelSettle();if(preference.matches)cards[index].scrollIntoView({block:'center',behavior:'instant'});else scrollTo({top:Math.round(section.getBoundingClientRect().top+scrollY+centred(index)*innerHeight),behavior:'instant'})}
  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;summary.focus()}},{signal});pause.addEventListener('click',()=>media.toggle(),{signal});
  function measure(){
   if(disposed||player.isOpen||document.body.classList.contains("product-detail-active"))return;if(studio.hidden){state={...state,entry:0,visible:false};media.update([],state.index,preference.matches);document.body.classList.remove('is-stories');onChange(state);return}
@@ -52,7 +55,35 @@ export function mountStoriesStage(studio,preference,signal,onChange){
  }
  function tick(){frame=0;if(disposed)return;if(dirty){dirty=false;measure()}else if(state.visible&&!state.simple&&!player.isOpen)surface?.draw();if(!frame&&!document.hidden&&state.visible&&!state.simple&&!player.isOpen&&(surface?.settling||cards.some(card=>{const video=card.querySelector('video');return !video.paused})))frame=requestAnimationFrame(tick)}
  function schedule(){dirty=true;if(!frame&&!disposed)frame=requestAnimationFrame(tick)}
+ // Resting positions. Once native scrolling has been idle, the nearest card within half
+ // a card spacing is eased onto its centred position. Any user input hands control back
+ // immediately; continuous scrolling is never held.
+ const SETTLE={idle:170,min:280,max:620,perViewport:900};
+ let idleTimer=0,settleFrame=0,settling=null,touching=false,pressed=false;
+ function settleTarget(){
+  if(disposed||!state.visible||state.simple||!state.layout||state.layout.transition||player.isOpen||touching||pressed||document.hidden||preference.matches)return null;
+  const height=innerHeight,top=section.getBoundingClientRect().top+scrollY,current=(scrollY-top)/height;let best=null;
+  for(let i=0;i<cards.length;i++){const offset=centred(i)-current;if(Math.abs(offset)<=STORY_ORBIT.chapterViewport/2&&(!best||Math.abs(offset)<Math.abs(best.offset)))best={offset,y:Math.round(top+centred(i)*height)}}
+  return best&&Math.abs(best.y-scrollY)>=1?best:null;
+ }
+ function cancelSettle(){if(settling){settling=null;cancelAnimationFrame(settleFrame);settleFrame=0}}
+ function settle(){idleTimer=0;const target=settleTarget();if(!target)return;
+  // Starts and ends at rest (quintic smoothstep): the scroll it follows has already
+  // decelerated to zero, so there is no velocity step, overshoot or bounce.
+  const from=scrollY,to=target.y,duration=Math.min(SETTLE.max,SETTLE.min+Math.abs(to-from)/innerHeight*SETTLE.perViewport);let start=0;settling={expected:from};
+  const step=now=>{if(!settling)return;if(!start)start=now;const k=Math.min(1,(now-start)/duration),e=k*k*k*(k*(k*6-15)+10),y=Math.round(from+(to-from)*e);settling.expected=y;if(y!==Math.round(scrollY))scrollTo({top:y,behavior:'instant'});if(k<1)settleFrame=requestAnimationFrame(step);else{settling=null;settleFrame=0}};
+  settleFrame=requestAnimationFrame(step);
+ }
+ function armSettle(){clearTimeout(idleTimer);idleTimer=setTimeout(settle,SETTLE.idle)}
+ function onScroll(){if(settling&&Math.abs(scrollY-settling.expected)>1.5)cancelSettle();schedule();if(!settling)armSettle()}
+ function takeover(){cancelSettle();clearTimeout(idleTimer);idleTimer=0}
+ window.addEventListener('wheel',()=>{takeover();armSettle()},{passive:true,signal});
+ window.addEventListener('touchstart',()=>{touching=true;takeover()},{passive:true,signal});
+ for(const type of ['touchend','touchcancel'])window.addEventListener(type,()=>{touching=false;armSettle()},{passive:true,signal});
+ window.addEventListener('pointerdown',()=>{pressed=true;takeover()},{passive:true,signal});
+ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,()=>{if(pressed){pressed=false;armSettle()}},{passive:true,signal});
+ window.addEventListener('keydown',takeover,{signal});
  document.addEventListener('visibilitychange',schedule,{signal});
- window.addEventListener('scroll',schedule,{passive:true,signal});window.addEventListener('resize',schedule,{passive:true,signal});preference.addEventListener('change',schedule,{signal});signal.addEventListener('abort',()=>{disposed=true;cancelAnimationFrame(frame);media.dispose();document.body.classList.remove('is-stories')},{once:true});
- return {measure(){dirty=true;schedule()},schedule,section,get state(){return state},get diagnostics(){return {...state,active:STORIES[state.index].id,media:media.diagnostics,surface:surface?.diagnostics,cardCount:cards.length,timelines:0,playerOpen:player.isOpen}}};
+ window.addEventListener('scroll',onScroll,{passive:true,signal});window.addEventListener('resize',schedule,{passive:true,signal});preference.addEventListener('change',schedule,{signal});signal.addEventListener('abort',()=>{disposed=true;cancelAnimationFrame(frame);cancelSettle();clearTimeout(idleTimer);media.dispose();document.body.classList.remove('is-stories')},{once:true});
+ return {measure(){dirty=true;schedule()},schedule,section,get state(){return state},get diagnostics(){return {...state,active:STORIES[state.index].id,media:media.diagnostics,surface:surface?.diagnostics,cardCount:cards.length,timelines:0,playerOpen:player.isOpen,settling:!!settling,centred:cards.map((_,i)=>centred(i))}}};
 }
