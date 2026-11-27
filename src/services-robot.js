@@ -40,7 +40,9 @@ export async function createServicesRobot(scene,signal,texture,renderer){
   placement.scale.setScalar(scale);basePosition.set(small?-(range.min.x+range.max.x)*scale*.5:-(range.min.x+range.max.x)*scale*.5,small?-viewH*.02-range.min.y*scale:-viewH*.37-range.min.y*scale,-.7);placement.position.copy(basePosition);placement.updateMatrixWorld(true);setPose(poseValue);
  }
  function update(time,presentation,transition,reduced){poseTime=time;const u=presentation.travel,envelope=u<.1?1-serviceEase(u/.1):u>.9?serviceEase((u-.9)/.1):0;
-  const ambient=!reduced&&transition>=.999?Math.sin(time*.42)*SERVICE_MOTION.shoulder*envelope:0;setPose(presentation.poseValue,ambient);
+  // Fades with the C resolve instead of switching at the boundary, so reversing out of
+  // services cannot drop the sway (and the docked C) in a single frame.
+  const ambient=reduced?0:Math.sin(time*.42)*SERVICE_MOTION.shoulder*envelope*serviceEase((transition-.94)/.06);setPose(presentation.poseValue,ambient);
   light.position.copy(model.screen.center).addScaledVector(model.screen.normal,.3);light.intensity=transition*.8;model.dissolve.value=1-T.MathUtils.smoothstep(transition,.08,.5);setVisible(transition>0);updates++;
  }
  function setVisible(value){placement.visible=value;model.root.visible=value;for(const light of lights)light.visible=value}
