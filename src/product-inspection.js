@@ -14,7 +14,8 @@ export function createProductInspection(){
   // Detail-specific envelopes: tall DNA/Helix, broad Matrix and deep Orbit.
   // Bounds include Helix's open pose; the homepage camera is untouched.
   const vertical=[.72,.66,.65,.68][state.index],horizontal=[.51,.54,.57,.55][state.index];
-  let distance=Math.max(size.y*.5/tan/(mobile?(width<=380?.34:.38):vertical),size.x*.5/tan/aspect/(mobile?.82:horizontal),size.z*1.45);
+  const layout=state.viewerLayout,mobileHeight=layout?layout.height/height*.72:(width<=380?.34:.38);
+  let distance=Math.max(size.y*.5/tan/(mobile?mobileHeight:vertical),size.x*.5/tan/aspect/(mobile?.78:horizontal),size.z*1.45);
   if(!mobile&&!state.centered){
    // Solve against final projected corners, including depth and the off-axis
    // composition. This keeps the complete base inside the default stage.
@@ -26,7 +27,7 @@ export function createProductInspection(){
   }
   distance*=state.zoom;
   target.copy(center).addScaledVector(right,mobile||state.centered?0:-distance*tan*aspect*.42);
-  if(mobile){const screenCenter=Math.max(height*.64,370+height*.19);target.y+=distance*tan*(screenCenter/height-.5)*2}
+  if(mobile){const screenCenter=layout?layout.top+layout.height*.42:Math.max(height*.64,370+height*.19);target.y+=distance*tan*(screenCenter/height-.5)*2}
   target.y+=(state.screenOffset??0)/height*2*distance*tan;
   position.copy(target).addScaledVector(front,distance);
   position.y=Math.max(asset.bounds.min.y+.35,position.y);

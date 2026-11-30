@@ -54,7 +54,7 @@ export function createProductOrbitGuide(scene){
   const layout=state.viewerLayout??{left:width*.39,top:height*.12,width:width*.59,height:height*.72},labelWidth=Math.min(254,layout.width-24);
   const x=Math.max(layout.left+labelWidth*.5+12,Math.min(layout.left+layout.width-labelWidth*.5-12,(left+right)*.5));
   // Reserve a viewer footer below both the guide and its 44px handle hit area.
-  const y=Math.max(bottom+20,Math.cos(p.zero-angle)>0?handleY+26:bottom+20,layout.top+offset+layout.height+20);
+  const y=Math.min(layout.top+offset+layout.height-64,Math.max(bottom+20,Math.cos(p.zero-angle)>0?handleY+26:bottom+20));
   state.cue={worldSpace:true,depthTest:true,axis:[p.cx,p.y,p.cz],radii:[p.rx,p.rz],x,y,width:right-left,baseBottom:bottom,handleX,handleY,handleFront:Math.cos(p.zero-angle)>0,azimuth:state.yaw};
   if(ui){const localX=x-layout.left,localY=y-offset-layout.top,stamp=[localX,localY].map(n=>n.toFixed(1)).join(',');if(state.cueStamp!==stamp){state.cueStamp=stamp;ui.style.setProperty('--orbit-x',localX.toFixed(1)+'px');ui.style.setProperty('--orbit-y',localY.toFixed(1)+'px');ui.parentElement.parentElement.style.setProperty('--viewer-cue-bottom',(y-offset+62).toFixed(1)+'px')}}
   if(hit){const stamp=[handleX,handleY-offset].map(n=>n.toFixed(1)).join(',');if(stamp!==state.handleStamp){state.handleStamp=stamp;hit.style.left=handleX.toFixed(1)+'px';hit.style.top=(handleY-offset).toFixed(1)+'px'}hit.hidden=!state.cue.handleFront&&!state.handleDragging;const degrees=Math.round(((state.yaw*180/Math.PI)%360+360)%360);if(degrees!==state.handleDegrees){state.handleDegrees=degrees;hit.setAttribute('aria-valuenow',String(degrees));hit.setAttribute('aria-valuetext',`${degrees} degrees`)}}
